@@ -135,8 +135,107 @@ xv6의 `param.h`를 보면, 다음과 같이 process의 최대 개수가 지정�
 고정 길이의 배열로 priority queue를 구현하면 효율적일 것입니다.
 
 ## Combine the stride scheduling algorithm with MLFQ
-과제 명세에 의해, MLFQ scheduler에 20% 이상의 CPU 사용률을 보장해 줘야 합니다.  
+먼저 xv6에 구현되어 있는 기본 scheduler 코드를 보면...
 
-### Scheduler Interface
+```c
+void scheduler(void)
+{
+  struct proc *p;
+  struct cpu *c = mycpu();
+  c->proc = 0;
 
+  for (;;)
+  {
+    // Enable interrupts on this processor.
+    sti();
+
+    // Loop over process table looking for process to run.
+    acquire(&ptable.lock);
+    for (p = ptable.proc; p < &ptable.proc[NPROC]; p++)
+    {
+      if (p->state != RUNNABLE)
+        continue;
+
+      // Switch to chosen process.  It is the process's job
+      // to release ptable.lock and then reacquire it
+      // before jumping back to us.
+      c->proc = p;
+      switchuvm(p);
+      p->state = RUNNING;
+
+      swtch(&(c->scheduler), p->context);
+      switchkvm();
+
+      // Process is done running for now.
+      // It should have changed its p->state before coming back.
+      c->proc = 0;
+    }
+    release(&ptable.lock);
+  }
+}
+```
+
+위와 같습니다.  
+단순히 `ptable`을 순회하며, runnable한 process가 있다면 `swtch` 하는, Round Robin 방식으로 구현이 되어 있습니다.  
+이를 의사 코드(python)로 단순화해서 나타내면 다음과 같습니다.
+
+```python
+def scheduler():
+  while True:
+    for p in ptable:
+      if p is runnable:
+        run(p)
+```
+
+만약 여기에 MLFP를 적용한다면 다음과 같이 될 것입니다.
+
+```python
+def schedular():
+  while True:
+    p = mlfpnext()
+    if p is not NULL:
+        run(p)
+```
+
+역시 Stride를 적용한다면 다음과 같이 될 것입니다.
+
+```python
+def scheduler():
+  while True:
+    p = stridenext()
+    if p is not NULL:
+        run(p)
+```
+
+이제 이 둘을 잘 조합해서, 과제 명세에 맞게 xv6에 적용해야 합니다.  
+과제 명세에 의해, MLFQ Scheduler에 20% 이상의 CPU 사용률을 보장해 줘야 합니다.  
+이를 위해서는 아래와 같이 구현하면 됩니다.
+
+1. MLFQ Scheduler를 1회 실행한다
+2. Stride Scheduler를 5회 실행한다
+3. 1-2를 반복한다
+
+위 알고리즘을 좀 더 일반화하면, stride algorithm과 사실상 같아지게 됩니다.  
+따라서 이를 python 의사코드로 작성하면 다음과 같이 됩니다
+
+```python
+schedulers = [mlfq, stride]
+scheduler_rates = [20, 80]
+main_scheduler(schedulers, scheduler_rates)
+
+def scheduler():
+  while True:
+    scheduler = main_scheduler.stridenext()
+
+    if scheduler == mlfq:
+      p = mlfqnext()
+    elif scheduler == stride:
+      p = stridenext()
+
+    run(p)
+```
+
+위와 같이 MLFQ와 Stride를 비슷한 취급을 받게 할 예정이고, 이를 위해 저는 MLFP Schedular와 Stride Schedular가 비슷한 interface를 갖도록 구현할 예정입니다.  
+process가 schedular에 추가될 때 필요한 push (mlfppush, stridepush), 다음에 실행할 process를 가져올 때 필요한 next (mlfpnext, stridenext) 등이 예시입니다.  
+이런 방식으로 추상화를 해 놓으면 추후에 다른 Schduler로 알고리즘을 변경하거나, Schduler를 추가하기 쉽다는 장점이 있습니다.
 
