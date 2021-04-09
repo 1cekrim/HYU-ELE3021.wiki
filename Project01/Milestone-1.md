@@ -221,14 +221,17 @@ def scheduler():
 
     1. BIG pass > SMALL pass + BIG Stride 라면 두 pass 모두를 0으로 만든다.  
     2. BIG pass <= SMALL pass + BIG Stride 라면 pass를 바꾸지 않는다.  
-    3. pass가 동일하다면 stride가 큰 쪽을 우선시한다 
-
-    위와 같은 규칙을들 이용하면 starvation과 monopolize를 방지할 수 있습니다.  
+    3. pass가 동일하다면 stride가 큰 쪽을 우선시한다  
+ 
+    위와 같은 규칙들을 이용하면 starvation과 monopolize를 방지할 수 있습니다.  
     1번 규칙에서 pass를 0으로 만들기 때문에, 한 scheduler만 오랜 시간 동작하다 다른 scheduler가 추가되었을 때 starvation이 발생하는 문제를 해결할 수 있습니다.  
-    예를 들어, 각각의 stride가 1와 4라고 가정하겠습니다.  (Stride: 1, MLFQ: 4)
-    그리고 매 tick 마다 악의적인 process가 Stride에 push-pop 되고 있다고 가정하겠습니다
-    이 경우, 제 규칙대로라면 아래와 같이 실행됩니다
+    예를 들어, 각각의 stride가 1와 4라고 가정하겠습니다.  (Stride: 1, MLFQ: 4)  
+    그리고 매 tick 마다 악의적인 process가 Stride에 push-pop 되고 있다고 가정하겠습니다  
+    이 경우, 제 규칙대로라면 아래와 같이 실행됩니다  
+
     | Stride pass | MLFQ pass | run | 설명 |
+    | ------ | ------ | ------ | ----- |
+    | 0 | 160000 | Stride | Stride가 처음 추가됨. 1번 규칙에 의해 초기화 |
     | 0 | 0 | MLFQ | 3번 규칙에 의해 MLFQ |
     | 0 | 4 | stride | 4 > 0 + 4는 성립되지 않으니 pass가 변하지 않음 |
     | 1 | 4 | Stride | 4 > 1 + 4는 성립되지 않으니 pass가 변하지 않음 |
@@ -237,46 +240,11 @@ def scheduler():
     | 4 | 4 | MLFQ | 3번 규칙에 의해 MLFQ |
     | 반 | 복 | 됨 | 1/4 비율이 맞음!!! |
 
-    
-    1번으로 MLFQ Scheduler만 오랜 시간 동작하다 Stride가 추가되었을 때 starvation이 발생하는 문제를 해결할 수 있습니다.  
-    2번으로 Stride push-pop 반복을 통한 monopolize를 방지할 수 있습니다. (완전히 해결된 것은 아닙니다)  
-    3번으로 Stride push-pop이 반복되는 상황에서, MLFQ Scheduler가 최소한 CPU의 20% 이상을 점유하도록 할 수 있습니다.
-     
-      
-
 3. Stride 알고리즘과 유사한 원리로, MLFQ Scheduler와 Stride Scheduler의 CPU 점유율을 Ticket의 개수에 맞게 조정한다
 4. MLFQ Scheduler의 Ticket은 20보다 작아질 수 없다
 
-위 알고리즘을 python 의사코드로 작성하면 다음과 같이 됩니다
-
-```python
-def scheduler():
-  while True:
-    if mlfqpass < stridepass:
-      p = mlfqnext() or stridenext()
-    else:
-      p = stridenext()
-
-    mlfqpass += mlfqstride
-    stridepass += stridestride
-   
-    run(p)
-
-def stridepush(proc, ticket):
-  if mlfqticket - ticket < 20:
-    raise Exception
-
-  mlfqticket -= ticket
-  strideticket += ticket
-  
-  mlfqstride = 100 / mlfqticket
-  stridestride = 100 / strideticket
-  
-  mlfqpass = 0
-  stridepass = 0
-```
 
 위와 같이 MLFQ와 Stride를 비슷한 취급을 받게 할 예정이고, 이를 위해 저는 MLFP Schedular와 Stride Schedular가 비슷한 interface를 갖도록 구현할 예정입니다.  
 process가 schedular에 추가될 때 필요한 push (mlfppush, stridepush), 다음에 실행할 process를 가져올 때 필요한 next (mlfpnext, stridenext) 등이 예시입니다.  
-이런 방식으로 추상화를 해 놓으면 추후에 다른 Schduler로 알고리즘을 변경하거나, Schduler를 추가하기 쉽다는 장점이 있습니다.
+이런 방식으로 추상화를 해 놓으면 추후에 다른 Scheduler로 알고리즘을 변경하거나, Scheduler를 추가하기 쉽다는 장점이 있습니다.
 
