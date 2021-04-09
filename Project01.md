@@ -20,6 +20,6 @@ Project2와 관련된 페이지를 모아놓은 페이지입니다.
 > default scheduling in this project
 > - Due Date: April 10
 
-
+[Milestone 1](Project01/Milestone 1) 문서를 참고하세요
 
 ## Milestone 2
