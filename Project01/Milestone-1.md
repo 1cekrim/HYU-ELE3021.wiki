@@ -18,7 +18,14 @@
 > - Due Date: April 10
 
 ## MLFQ
+| priority | time quantum | time allotment |
+| ------ | ------ | ------ |
+| highest | 1 tick | 5 ticks |
+| middle | 2 ticks | 10 ticks |
+| lowest | 4 ticks |  |
 
-## stride
+## Stride
 
 ## Combine the stride scheduling algorithm with MLFQ
+과제 명세에 의해, MLFQ scheduler에 20% 이상의 CPU 사용률을 보장해 줘야 합니다.  
+
