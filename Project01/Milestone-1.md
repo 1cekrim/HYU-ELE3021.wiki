@@ -109,6 +109,11 @@ struct
 Stride Scheduling은 process에 일정량의 CPU 사용률을 보장해 줄 수 있는 알고리즘입니다.  
 각 process가 가진 ticket의 수에 반비례하는 stride라는 값을 pass value에 더해가며, pass value가 작은 process를 우선해서 실행합니다.  
 
+### 새로 추가되는 process의 pass value 설정 문제
+새로 추가되는 process의 pass value는, 이미 존재하는 process들의 pass value 중 가장 작은 값으로 설정할 예정입니다.  
+이 경우, pass value를 0으로 설정했을 때 발생하는 독점 문제가 발생하지 않습니다.  
+단, 새로 추가되는 process를 우선시한다는 점 때문에, starvation이 발생할 수 있기는 합니다.  
+
 ### 추상화
 #### stride
 stride 알고리즘을 구현하기 위해 필요한 정보를 모두 담은 구조체를 `stride`라고 부르겠습니다.  
@@ -212,39 +217,39 @@ def scheduler():
 이를 조절하기 위해서 사용될 Scheduler를 Main Scheduler라고 부르겠습니다. 이 경우 아래와 같이 구현하면 됩니다.
 
 1. MLFQ Scheduler는 Main Scheduler에서 100의 Ticket을 갖는다.
-2. 만약 Stride Scheduler에 process가 push될 경우, 해당 process가 요구한 Ticket 만큼 MLFQ Schduler의 Ticket을 감소시키고, Stride Scheduler의 Ticket을 증가시킨다.
-  이 경우 pass value의 설정에 문제가 생깁니다. MLFQ Scheduler만 오랜 시간동안 동작했다면 MLFQ pass가 Stride pass보다 매우 커, starvation이 발생하게 됩니다. 이 경우 pass value가 비슷해질 때 까지 MLFQ Scheduler가 CPU의 20% 이상을 점유하지 못할 수도 있습니다.  
-  이 문제점을 해결하기 위해, Stride Scheduler에 process가 push 될 때마다 pass value들을 0으로 초기화 한다면, 취약점이 발생합니다.  
-  Stride Scheduler에 process를 계속 push하고, pop하는 것을 반복한다면 계속 pass value가 0으로 초기화 될 것이고, pass value가 같을 때 우선시되는 Scheduler가 CPU를 독점적으로 사용하게 됩니다.  
-  이를 방지하기 위해서는 아래와 같은 조건으로 pass value를 업데이트 하면 됩니다.  
-    pass value가 큰 쪽을 BIG, 작은 쪽을 SMALL이라 하겠습니다.
-
-    1. BIG pass > SMALL pass + BIG Stride 라면 두 pass 모두를 0으로 만든다.  
-    2. BIG pass <= SMALL pass + BIG Stride 라면 pass를 바꾸지 않는다.  
-    3. pass가 동일하다면 stride가 큰 쪽을 우선시한다  
- 
-    위와 같은 규칙들을 이용하면 starvation과 monopolize를 방지할 수 있습니다.  
-    1번 규칙에서 pass를 0으로 만들기 때문에, 한 scheduler만 오랜 시간 동작하다 다른 scheduler가 추가되었을 때 starvation이 발생하는 문제를 해결할 수 있습니다.  
-    예를 들어, 각각의 stride가 1와 4라고 가정하겠습니다.  (Stride: 1, MLFQ: 4)  
-    그리고 매 tick 마다 악의적인 process가 Stride에 push-pop 되고 있다고 가정하겠습니다  
-    이 경우, 제 규칙대로라면 아래와 같이 실행됩니다  
-
-    | Stride pass | MLFQ pass | run | 설명 |
-    | ------ | ------ | ------ | ----- |
-    | 0 | 160000 | Stride | Stride가 처음 추가됨. 1번 규칙에 의해 초기화 |
-    | 0 | 0 | MLFQ | 3번 규칙에 의해 MLFQ |
-    | 0 | 4 | stride | 4 > 0 + 4는 성립되지 않으니 pass가 변하지 않음 |
-    | 1 | 4 | Stride | 4 > 1 + 4는 성립되지 않으니 pass가 변하지 않음 |
-    | 2 | 4 | Stride | 4 > 2 + 4는 성립되지 않으니 pass가 변하지 않음 |
-    | 3 | 4 | Stride | 4 > 3 + 4는 성립되지 않으니 pass가 변하지 않음 |
-    | 4 | 4 | MLFQ | 3번 규칙에 의해 MLFQ |
-    | 반 | 복 | 됨 | 1/4 비율이 맞음!!! |
-
+2. 만약 Stride Scheduler에 process가 push될 경우, 해당 process가 요구한 Ticket 만큼 MLFQ Schduler의 Ticket을 감소시키고, Stride Scheduler의 Ticket을 증가시킨다.  
 3. Stride 알고리즘과 유사한 원리로, MLFQ Scheduler와 Stride Scheduler의 CPU 점유율을 Ticket의 개수에 맞게 조정한다
-4. MLFQ Scheduler의 Ticket은 20보다 작아질 수 없다
+4. MLFQ Scheduler의 Ticket은 20보다 작아질 수 없다  
 
+즉, Main Scheduler에서 Stride 알고리즘을 이용해, MLFQ Scheduler와 Stride Scheduler의 CPU 점유율을 조절하도록 구현할 예정입니다.  
+이 경우 일반적인 Stride 알고리즘처럼, 처음 추가되는 process의 pass value 설정 문제가 그대로 생깁니다. MLFQ Scheduler만 오랜 시간동안 동작했다면 MLFQ pass가 Stride pass보다 매우 커, starvation이 발생하게 됩니다. 이 경우 pass value가 비슷해질 때 까지 MLFQ Scheduler가 CPU의 20% 이상을 점유하지 못할 수도 있습니다.  
+이 문제점을 해결하기 위해, Stride Scheduler에 process가 push 될 때마다 pass value들을 0으로 초기화 한다면, 취약점이 발생합니다.  
+Stride Scheduler에 process를 계속 push하고, pop하는 것을 반복한다면 계속 pass value가 0으로 초기화 될 것이고, pass value가 같을 때 우선시되는 Scheduler가 CPU를 독점적으로 사용하게 됩니다.  
+이를 방지하기 위해서는 아래와 같은 조건으로 pass value를 업데이트 하면 됩니다.  
+pass value가 큰 쪽을 BIG, 작은 쪽을 SMALL이라 하겠습니다.
 
-위와 같이 MLFQ와 Stride를 비슷한 취급을 받게 할 예정이고, 이를 위해 저는 MLFP Schedular와 Stride Schedular가 비슷한 interface를 갖도록 구현할 예정입니다.  
-process가 schedular에 추가될 때 필요한 push (mlfppush, stridepush), 다음에 실행할 process를 가져올 때 필요한 next (mlfpnext, stridenext) 등이 예시입니다.  
+1. BIG pass > SMALL pass + BIG Stride 라면 두 pass 모두를 0으로 만든다.  
+2. BIG pass <= SMALL pass + BIG Stride 라면 pass를 바꾸지 않는다.  
+3. pass가 동일하다면 stride가 큰 쪽을 우선시한다  
+ 
+위와 같은 규칙들을 이용하면 starvation과 monopolize를 방지할 수 있습니다.  
+1번 규칙에서 pass를 0으로 만들기 때문에, 한 scheduler만 오랜 시간 동작하다 다른 scheduler가 추가되었을 때 starvation이 발생하는 문제를 해결할 수 있습니다.  
+예를 들어, 각각의 stride가 1와 4라고 가정하겠습니다.  (Stride: 1, MLFQ: 4)  
+그리고 매 tick 마다 악의적인 process가 Stride에 push-pop 되고 있다고 가정하겠습니다  
+이 경우, 제 규칙대로라면 아래와 같이 실행됩니다  
+
+| Stride pass | MLFQ pass | run | 설명 |
+| ------ | ------ | ------ | ----- |
+| 0 | 160000 | Stride | Stride가 처음 추가됨. 1번 규칙에 의해 초기화 |
+| 0 | 0 | MLFQ | 3번 규칙에 의해 MLFQ |
+| 0 | 4 | stride | 4 > 0 + 4는 성립되지 않으니 pass가 변하지 않음 |
+| 1 | 4 | Stride | 4 > 1 + 4는 성립되지 않으니 pass가 변하지 않음 |
+| 2 | 4 | Stride | 4 > 2 + 4는 성립되지 않으니 pass가 변하지 않음 |
+| 3 | 4 | Stride | 4 > 3 + 4는 성립되지 않으니 pass가 변하지 않음 |
+| 4 | 4 | MLFQ | 3번 규칙에 의해 MLFQ |
+| 반 | 복 | 됨 | 1/4 비율이 맞음!!! |
+
+위와 같이 MLFQ와 Stride가 비슷한 취급을 받으며 Main Scheduler위에서 돌아가게 할 예정이고, 이를 위해 저는 MLFP Scheduler와 Stride Scheduler가 비슷한 interface를 갖도록 구현할 예정입니다.  
+process가 scheduler에 추가될 때 필요한 push (mlfppush, stridepush), 다음에 실행할 process를 가져올 때 필요한 next (mlfpnext, stridenext) 등이 예시입니다.  
 이런 방식으로 추상화를 해 놓으면 추후에 다른 Scheduler로 알고리즘을 변경하거나, Scheduler를 추가하기 쉽다는 장점이 있습니다.
 
