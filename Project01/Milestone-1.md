@@ -5,11 +5,11 @@
 > Follow steps below, because it should be implemented incrementally.  
 > 1) First step: MLFQ
 > - 3-level feedback queue
-> - Each level of queue adopts Round Robin policy with different time quantum
+> - Each level of queue adopts Round Robin policy with different time quantum
 > - Each queue has different time allotment
 > - To prevent starvation, priority boost is required
 > 2) Second step: Combine the stride scheduling algorithm with MLFQ
-> - Make a system call (i.e. cpu_share) that requests the portion of CPU and
+> - Make a system call (i.e. cpu share) that requests the portion of CPU and
 > guarantees the calling process to be allocated that CPU time.
 > - Total stride processes are able to get at most 80% of CPU time. Exception
 > handling is needed for exceeding request.
@@ -17,5 +17,8 @@
 > default scheduling in this project
 > - Due Date: April 10
 
-## First step: MLFQ
-## Second step: Combine the stride scheduling algorithm with MLFQ
+## MLFQ
+
+## stride
+
+## Combine the stride scheduling algorithm with MLFQ
