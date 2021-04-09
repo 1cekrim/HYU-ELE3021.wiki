@@ -70,6 +70,19 @@ xv6의 `param.h`를 보면, 다음과 같이 process의 최대 개수가 지정�
 
 따라서 `lmfqueue`는 circular queue로 구현해야 효율적일 것이라고 추측할 수 있습니다.
 
+#### MLFQ
+MLFQ 알고리즘을 구현하기 위해 필요한 정보를 모두 담은 구조체를 `mlfq`라고 부르겠습니다.  
+이 때 `mlfq` 구조체가 제공해야 할 interface는 다음과 같을 것이라고 추측할 수 있습니다.
+
+- `void mlfqinit()`
+    전역 `mlfq` 구조체를 초기화합니다
+- `int mlfqpush(struct proc*)`  
+    새 process를 MLFQ에 추가합니다
+- `struct proc* mlfqnext()`  
+    MLFQ Algorithm을 이용해 이번에 실행해야 할 proc을 선택합니다  
+    runnable한 proc이 없는 등의 이유로 실패할 경우 NULL(0)을 반환합니다
+- `void mlfqboost()`  
+    MLFQ Algorithm의 규칙에 따라 boost를 진행합니다
 
 
 ```c
@@ -92,9 +105,38 @@ struct
 } lmfqtable;
 ```
 
-
 ## Stride
+Stride Scheduling은 process에 일정량의 CPU 사용률을 보장해 줄 수 있는 알고리즘입니다.  
+각 process가 가진 ticket의 수에 반비례하는 stride라는 값을 pass value에 더해가며, pass value가 작은 process를 우선해서 실행합니다.  
+
+### 추상화
+#### stride
+stride 알고리즘을 구현하기 위해 필요한 정보를 모두 담은 구조체를 `stride`라고 부르겠습니다.  
+이 때 `stride` 구조체가 제공해야 할 interface는 다음과 같을 것이라고 추측할 수 있습니다.
+
+- `void strideinit()`
+    전역 `stride` 구조체를 초기화합니다
+- `int stridepush(struct proc*, int ticket)`  
+    새 process를 stride에 추가합니다
+- `struct proc* stridenext()`  
+    stride Algorithm을 이용해 이번에 실행해야 할 proc을 선택합니다  
+    runnable한 proc이 없는 등의 이유로 실패할 경우 NULL(0)을 반환합니다
+
+##### 세부 구현
+stride algorithm에서는 'pass value가 작은 process 찾기' 작업이 매 번 일어납니다.  
+위 작업을 효율적으로 진행하려면 priority queue를 이용하면 됩니다.
+
+xv6의 `param.h`를 보면, 다음과 같이 process의 최대 개수가 지정되어 있습니다.
+
+```c
+#define NPROC        64  // maximum number of processes
+```
+
+고정 길이의 배열로 priority queue를 구현하면 효율적일 것입니다.
 
 ## Combine the stride scheduling algorithm with MLFQ
 과제 명세에 의해, MLFQ scheduler에 20% 이상의 CPU 사용률을 보장해 줘야 합니다.  
+
+### Scheduler Interface
+
 
