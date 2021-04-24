@@ -20,6 +20,9 @@
     3. [schedremoveproc](#schedremoveproc)
     4. [set_cpu_share](#set_cpu_share)
 5. [테스트 프로그램](#테스트-프로그램)
+    1. [master test](#master-test)
+    2. [mlfq/stride test](#mlfq/stride-test)
+    3. [테스트 결과](#테스트-결과)
 
 ## MLFQ
 
@@ -806,131 +809,6 @@ ticket의 총합은 항상 100이고, MLFQ의 ticket은 최소한 20개여야 �
 
 ## 테스트 프로그램
 
-### 테스트 결과
-
-```shell
-$ test
-
-[ TEST only mlfq test ]
-test_scheduler
-t->argv: test_scheduler, 0
-MLfQ(compute), cnt : 145276
-MLfQ(compute), cnt : 147123
-MLfQ(compute), cnt : 147855
-MLfQ(compute), cnt : 146704
-MLfQ(compute), cnt : 147477
-MLfQ(compute), cnt : 147089
-MLfQ(compute), cnt : 147233
-MLfQ(compute), cnt : 150054
-MLfQ(compute), cnt : 152978
-MLfQ(compute), cnt : 153866
-
- --- test_scheduler result --- 
-total: 1485655
- 0.   MLFQ(10%) : 9.7%
- 1.   MLFQ(10%) : 9.9%
- 2.   MLFQ(10%) : 9.9%
- 3.   MLFQ(10%) : 9.8%
- 4.   MLFQ(10%) : 9.9%
- 5.   MLFQ(10%) : 9.9%
- 6.   MLFQ(10%) : 9.9%
- 7.   MLFQ(10%) : 10.1%
- 8.   MLFQ(10%) : 10.2%
- 9.   MLFQ(10%) : 10.3%
- MLFQ TOTAL(100%) : 100.0%
-[ TEST only mlfq test FINISHED ]
-
-[ TEST only stride test ]
-test_scheduler
-t->argv: test_scheduler, 1
-STRIDE(10%), cnt : 146764
-STRIDE(10%), cnt : 147262
-STRIDE(5%), cnt : 51050
-STRIDE(5%), cnt : 73839
-STRIDE(5STRIDE(5%), cnt : 74366
-STRIDE(5%), cnt : 74097
-STRIDE(20%), cnt : 292164
-STRIDE(15%), cnt : 220183
-MLfQ(compute), cnt : 293499
-%), cnt : 62077
-
- --- test_scheduler result --- 
-total: 1435301
- 0. STRIDE(5%) : 5.1%
- 1. STRIDE(5%) : 5.1%
- 2. STRIDE(5%) : 3.5%
- 3. STRIDE(5%) : 5.1%
- 4. STRIDE(5%) : 4.3%
- 5. STRIDE(10%) : 10.2%
- 6. STRIDE(10%) : 10.2%
- 7. STRIDE(15%) : 15.3%
- 8. STRIDE(20%) : 20.3%
- 9.   MLFQ(20%) : 20.4%
- MLFQ TOTAL(20%) : 20.4%
-[ TEST only stride test FINISHED ]
-
-[ TEST 50 : 50 test ]
-test_scheduler
-t->argv: test_scheduler, 2
-STRIDE(5%), cnt : 73727
-STRIDE(5%), cnt : 68604
-STRIDE(20%), cnt : 292955
-STRIDE(10%), cnt : 147781
-STRIDE(10%), cnt : 148368
-MLfQ(compute), cnt : 145440
-MLfQ(compute), cnt : 147507
-MLfQ(compute), cnt : 144977
-MLfQ(compute), cnt : 111242
-MLfQ(compute), cnt : 173828
-
- --- test_scheduler result --- 
-total: 1454429
- 0. STRIDE(5%) : 5.0%
- 1. STRIDE(5%) : 4.7%
- 2. STRIDE(10%) : 10.1%
- 3. STRIDE(10%) : 10.2%
- 4. STRIDE(20%) : 20.1%
- 5.   MLFQ(10%) : 9.9%
- 6.   MLFQ(10%) : 10.1%
- 7.   MLFQ(10%) : 9.9%
- 8.   MLFQ(10%) : 7.6%
- 9.   MLFQ(10%) : 11.9%
- MLFQ TOTAL(50%) : 49.7%
-[ TEST 50 : 50 test FINISHED ]
-
-[ TEST 80 : 20 test ]
-test_scheduler
-t->argv: test_scheduler, 3
-STRIDE(10%), cnt : 133239
-STRIDE(15%), cnt : 201442
-STRIDE(5%), cnt : 68517
-STRIDE(5%), cnt : 67360
-STRIDE(45%), cnt : 602192
-MLfQ(compute), cnt : 53957
-MLfQ(compute), cnt : 56426
-MLfQ(compute), cnt : 55085
-MLfQ(compute), cnt : 56844
-MLfQ(compute), cnt : 64833
-
- --- test_scheduler result --- 
-total: 1359895
- 0. STRIDE(5%) : 4.9%
- 1.   MLFQ(4%) : 4.1%
- 2. STRIDE(5%) : 5.0%
- 3. STRIDE(10%) : 9.7%
- 4.   MLFQ(4%) : 4.0%
- 5. STRIDE(15%) : 14.8%
- 6.   MLFQ(4%) : 3.9%
- 7. STRIDE(45%) : 44.2%
- 8.   MLFQ(4%) : 4.1%
- 9.   MLFQ(4%) : 4.7%
- MLFQ TOTAL(20%) : 21.1%
-[ TEST 80 : 20 test FINISHED ]
-// test master end //
-```
-
-모두 설정된 비율과 비슷하게 CPU 자원을 할당받고 있음을 확인할 수 있습니다.
-
 ### master test
 
 ```c
@@ -1129,3 +1007,173 @@ for (i = 0; i < size; ++i)
           (isstride ? workloads[i].arg : mlfqpercent), digit, decimal);
 }
 ```
+
+### 테스트 결과
+
+```shell
+$ test
+
+[ TEST only mlfq test ]
+test_scheduler
+t->argv: test_scheduler, 0
+MLfQ(compute), cnt : 145276
+MLfQ(compute), cnt : 147123
+MLfQ(compute), cnt : 147855
+MLfQ(compute), cnt : 146704
+MLfQ(compute), cnt : 147477
+MLfQ(compute), cnt : 147089
+MLfQ(compute), cnt : 147233
+MLfQ(compute), cnt : 150054
+MLfQ(compute), cnt : 152978
+MLfQ(compute), cnt : 153866
+
+ --- test_scheduler result --- 
+total: 1485655
+ 0.   MLFQ(10%) : 9.7%
+ 1.   MLFQ(10%) : 9.9%
+ 2.   MLFQ(10%) : 9.9%
+ 3.   MLFQ(10%) : 9.8%
+ 4.   MLFQ(10%) : 9.9%
+ 5.   MLFQ(10%) : 9.9%
+ 6.   MLFQ(10%) : 9.9%
+ 7.   MLFQ(10%) : 10.1%
+ 8.   MLFQ(10%) : 10.2%
+ 9.   MLFQ(10%) : 10.3%
+ MLFQ TOTAL(100%) : 100.0%
+[ TEST only mlfq test FINISHED ]
+
+[ TEST only stride test ]
+test_scheduler
+t->argv: test_scheduler, 1
+STRIDE(10%), cnt : 146764
+STRIDE(10%), cnt : 147262
+STRIDE(5%), cnt : 51050
+STRIDE(5%), cnt : 73839
+STRIDE(5STRIDE(5%), cnt : 74366
+STRIDE(5%), cnt : 74097
+STRIDE(20%), cnt : 292164
+STRIDE(15%), cnt : 220183
+MLfQ(compute), cnt : 293499
+%), cnt : 62077
+
+ --- test_scheduler result --- 
+total: 1435301
+ 0. STRIDE(5%) : 5.1%
+ 1. STRIDE(5%) : 5.1%
+ 2. STRIDE(5%) : 3.5%
+ 3. STRIDE(5%) : 5.1%
+ 4. STRIDE(5%) : 4.3%
+ 5. STRIDE(10%) : 10.2%
+ 6. STRIDE(10%) : 10.2%
+ 7. STRIDE(15%) : 15.3%
+ 8. STRIDE(20%) : 20.3%
+ 9.   MLFQ(20%) : 20.4%
+ MLFQ TOTAL(20%) : 20.4%
+[ TEST only stride test FINISHED ]
+
+[ TEST 50 : 50 test ]
+test_scheduler
+t->argv: test_scheduler, 2
+STRIDE(5%), cnt : 73727
+STRIDE(5%), cnt : 68604
+STRIDE(20%), cnt : 292955
+STRIDE(10%), cnt : 147781
+STRIDE(10%), cnt : 148368
+MLfQ(compute), cnt : 145440
+MLfQ(compute), cnt : 147507
+MLfQ(compute), cnt : 144977
+MLfQ(compute), cnt : 111242
+MLfQ(compute), cnt : 173828
+
+ --- test_scheduler result --- 
+total: 1454429
+ 0. STRIDE(5%) : 5.0%
+ 1. STRIDE(5%) : 4.7%
+ 2. STRIDE(10%) : 10.1%
+ 3. STRIDE(10%) : 10.2%
+ 4. STRIDE(20%) : 20.1%
+ 5.   MLFQ(10%) : 9.9%
+ 6.   MLFQ(10%) : 10.1%
+ 7.   MLFQ(10%) : 9.9%
+ 8.   MLFQ(10%) : 7.6%
+ 9.   MLFQ(10%) : 11.9%
+ MLFQ TOTAL(50%) : 49.7%
+[ TEST 50 : 50 test FINISHED ]
+
+[ TEST 80 : 20 test ]
+test_scheduler
+t->argv: test_scheduler, 3
+STRIDE(10%), cnt : 133239
+STRIDE(15%), cnt : 201442
+STRIDE(5%), cnt : 68517
+STRIDE(5%), cnt : 67360
+STRIDE(45%), cnt : 602192
+MLfQ(compute), cnt : 53957
+MLfQ(compute), cnt : 56426
+MLfQ(compute), cnt : 55085
+MLfQ(compute), cnt : 56844
+MLfQ(compute), cnt : 64833
+
+ --- test_scheduler result --- 
+total: 1359895
+ 0. STRIDE(5%) : 4.9%
+ 1.   MLFQ(4%) : 4.1%
+ 2. STRIDE(5%) : 5.0%
+ 3. STRIDE(10%) : 9.7%
+ 4.   MLFQ(4%) : 4.0%
+ 5. STRIDE(15%) : 14.8%
+ 6.   MLFQ(4%) : 3.9%
+ 7. STRIDE(45%) : 44.2%
+ 8.   MLFQ(4%) : 4.1%
+ 9.   MLFQ(4%) : 4.7%
+ MLFQ TOTAL(20%) : 21.1%
+
+[ TEST mlfq level ]
+test_scheduler
+t->argv: test_scheduler, 4
+MLfQ(compute), cnt : 140360, lev[0] : 8336, lev[1] : 6952, lev[2] : 125072
+MLfQMLfQ(compute), cnt : 140112, lev[0] : 9153, lev[1] : 7883, lev[2] : 123076
+(compute), cnMLfQ(compute), cnt : 118256, lev[0] : 8042, lev[1] : 6072, lev[2] : 104142
+t MLfQ(compute), cnt : 141206, lev[0] : 8720, lev[1] : 7693, lev[2] : 124793
+: 139270, lev[0] : 9011, lev[1] : 7249, lev[2] : 123010
+
+ --- test_scheduler result --- 
+total: 679204
+ 0.   MLFQ(20%) : 20.6%
+ 1.   MLFQ(20%) : 20.6%
+ 2.   MLFQ(20%) : 17.4%
+ 3.   MLFQ(20%) : 20.7%
+ 4.   MLFQ(20%) : 20.5%
+ MLFQ TOTAL(100%) : 100.0%
+[ TEST mlfq level FINISHED ]
+
+[ TEST mlfq yield ]
+test_scheduler
+t->argv: test_scheduler, 5
+MLfQ(yield), cnt : 46754
+MLfQ(yield), cnt : 46763
+MLfQ(yield), cnt : 46773
+MLfQ(yield), cnt : 46777
+MLfQ(yield), cnt : 46770
+
+ --- test_scheduler result --- 
+total: 233837
+ 0.   MLFQ(20%) : 19.9%
+ 1.   MLFQ(20%) : 20.0%
+ 2.   MLFQ(20%) : 20.0%
+ 3.   MLFQ(20%) : 20.0%
+ 4.   MLFQ(20%) : 19.9%
+ MLFQ TOTAL(100%) : 100.0%
+[ TEST mlfq yield FINISHED ]
+[ TEST 80 : 20 test FINISHED ]
+// test master end //
+```
+
+1. MLFQ만 있는 경우
+2. Stride만 있는 경우
+3. MLFQ:Stride 비율이 50:50 인 경우
+4. MLFQ:Stride 비율이 20:80인 경우
+5. MLFQ만 5개 있고, level 출력 (MLFQ_LEV)
+6. MLFQ만 5개 있고, yield syscall 호출 (MLFQ_YIELD)
+
+모두 설정된 비율과 비슷하게 CPU 자원을 할당받고 있음을 확인할 수 있습니다.
