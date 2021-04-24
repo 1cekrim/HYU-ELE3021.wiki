@@ -984,6 +984,9 @@ for (int test_idx = 0; test_idx < test_cnt; ++test_idx)
 ### mlfq/stride test
 
 piazza에서 제공해 주신 테스트 프로그램을 조금 수정했습니다.  
+기존 테스트 코드는 printf를 이용해 stdout(1)로 cnt 값을 출력하게 되어있는데, 이 때 stdout이 lock으로 보호받지 않아 출력이 섞이는 문제가 발생합니다.  
+또한 cnt 값을 직접 더하고 그 비율을 계산해야 해서 불편합니다.  
+그래서 각 테스트에 pipe를 제공해 주기로 했습니다.
 
 ```c
 int pipes[size][2];
@@ -996,6 +999,8 @@ for (i = 0; i < size; ++i)
   }
 }
 ```
+
+테스트 함수를 실행할 때 pipe를 넘겨줍니다.  
 
 ```c
 for (i = 0; i < size; i++)
@@ -1023,21 +1028,9 @@ for (i = 0; i < size; i++)
     exit();
   }
 }
-
-for (i = 0; i < size; i++)
-{
-  wait();
-}
-
-int total = 0;
-for (i = 0; i < size; ++i)
-{
-  char buf[1000];
-  read(pipes[i][0], buf, 999);
-  results[i] = atoi(buf);
-  total += results[i];
-}
 ```
+
+각 테스트 내부에서 return 하기 직전에 `printf`를 이용해 `cnt` 값을 `pipe`에 출력합니다.  
 
 ```c
 void
@@ -1101,5 +1094,38 @@ test_mlfq(int type, int pipe)
   printf(pipe, "%d\n", cnt);
 
   return;
+}
+```
+
+`dotest`에서는 `wait`을 테스트 개수 만큼 반복해 모든 테스트가 끝날 때까지 대기한 이후에, `read` syscall로 모든 파이프에서 숫자를 입력받아 기록합니다.  
+
+```c
+for (i = 0; i < size; i++)
+{
+  wait();
+}
+
+int total = 0;
+for (i = 0; i < size; ++i)
+{
+  char buf[1000];
+  read(pipes[i][0], buf, 999);
+  results[i] = atoi(buf);
+  total += results[i];
+}
+```
+
+이후에 여기서 얻은 `total`, `results`를 이용해 CPU 점유율을 %로 나타낼 수 있습니다.  
+xv6의 기본 `printf` 함수는 실수 출력을 지원하지 않으므로, 숫자를 적장히 곱해 정수 형태로 출력합니다.  
+
+```c
+for (i = 0; i < size; ++i)
+{
+  float percent = (float)results[i] * 100 / total;
+  int digit     = (int)percent;
+  int decimal   = (int)(percent * 10) - (digit * 10);
+  int isstride  = workloads[i].func == test_stride;
+  printf(1, " %d. %s(%d%%) : %d.%d%%\n", i, (isstride ? "STRIDE" : "  MLFQ"),
+          (isstride ? workloads[i].arg : mlfqpercent), digit, decimal);
 }
 ```
