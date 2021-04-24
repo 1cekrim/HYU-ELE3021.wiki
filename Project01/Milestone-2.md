@@ -381,28 +381,28 @@ S_n에서 S_n+1로 상태가 전이될 때, pass value에 stride 값이 더해�
 위 식이 참이라고가정한다. (1)  
 이 때 stride scheduling의 정의에 따라 `pass_value(p_n)=minimum pass value`가 성립한다. (2)  
 (1)이 참이라 가정하면, (2)에 의해 `max_stride(S_n) >= stride(p_n) >= max_pass_value(S_n) - pass_value(p_n)`이 성립한다. (3)  
-n=1일때, `max_stride(S_1) >= stride(p_1) >= max_pass_value(S_1) - pass_value(p_1) = 0`이고, stride 값은 항상 양수이므로 n=1일때 (1)이 참이다.(4)
+n=1일때, `max_stride(S_1) >= stride(p_1) >= max_pass_value(S_1) - pass_value(p_1) = 0`이고, stride 값은 항상 양수이므로 n=1일때 (1)이 참이다.(4)  
 (3)이 참이라 가정했을 때, `max_stride(S_n+1) >= max_pass_value(S_n+1) - pass_value(p_n+1)`임을 보인다. (5)  
 stride scheduling의 정의에 따라 `pass_value(p_n+1) = pass_value(p_n) + stride(p_n)`가 성립한다.  
 역시 stride scheduling의 정의에 따라 pass value는 항상 증가하므로, `max_pass_value(S_n+1) = max(max_pass_value(S_n), pass_value(p_n) + stride(p_n))` 이 성립한다.
 즉, `max_stride(S_n+1) >= max(max_pass_value(S_n), pass_value(p_n) + stride(p_n)) - pass_value(p_n) - stride(p_n)`임을 증명하면 (5)를 참이라 할 수 있다. (6)  
 
-1. `max_pass_value(S_n) >= pass_value(p_n) + stride(p_n)`인 경우
-`max_stride(S_n+1) >= max_pass_value(S_n) - pass_value(p_n) - stride(p_n)`
+1. `max_pass_value(S_n) >= pass_value(p_n) + stride(p_n)`인 경우  
+`max_stride(S_n+1) >= max_pass_value(S_n) - pass_value(p_n) - stride(p_n)`  
 (3)이 성립한다 가정했으므로, `stride(p_n) >= max_pass_value(S_n) - pass_value(p_n)`가 참이다. 이는 `max_pass_value(S_n) - pass_value(p_n) - stride(p_n) <= 0`와 동치이다.  
 즉 `max_stride(S_n+1) >= a (a<=0)`이 참이라면 현재 경우에서 (6)이 참이 되는데, stride 값은 항상 양수이므로, 0또는 음수인 a보다 항상 크다. 따라서 현재 경우에서 (6)이 참이다.
 
-2. `max_pass_value(S_n) < pass_value(p_n) + stride(p_n)`인 경우
+2. `max_pass_value(S_n) < pass_value(p_n) + stride(p_n)`인 경우  
 `max_stride(S_n+1) >= pass_value(p_n) + stride(p_n) - pass_value(p_n) - stride(p_n) = 0`  
 stride 값은 항상 양수이므로, 현재 경우에서 (6)이 참이다.
 
 두 경우 모두 (6)이 참이므로, (6)은 참이다.  
-즉, n=1일 때 가정 (1)이 참이었고, n일때 (1)이 참이라고 가정했을 때 n+1일때 역시 (1)이 참이라는 것을 위에서 증명했으므로 가정 (1)은 수학적 귀납법에 의해 모든 자연수 n에 대해 성립한다.
+즉, n=1일 때 가정 (1)이 참이었고, n일때 (1)이 참이라고 가정하면 n+1일때 역시 (1)이 참이라는 것을 위에서 증명했으므로, 가정 (1)은 수학적 귀납법에 의해 모든 자연수 n에 대해 성립한다.
 
 ---
 
 위 증명을 통해, `C = maximum stride`로 설정하면 `minimum pass value + C >= maximum pass value`를 만족할 만큼 커진다는 것이 증명되었습니다.  
-또한 `C`는 너무 크지도 않습니다. 왜냐하면 어차피 `pass value`에 `stride`가 더해지는 것은 `stride scheduling` 과정에서 이뤄지는 자연적인 일이기 때문입니다.
+또한 `C`는 너무 크지도 않습니다. 왜냐하면 어차피 `pass value`에 `stride`가 더해지는 것은 `stride scheduling` 과정에서 이뤄지는 자연스러운 일이기 때문입니다.
 
 ```c
 ss->totalusage += usage;
@@ -707,6 +707,103 @@ schedremoveproc(struct proc* p)
 
 ### set_cpu_share
 
+`set_cpu_share`는 atomic하게 동작해야 합니다.  
+따라서 `set_cpu_share` 전체를 `masterscheduler.lock`에 대한 `acquire`-`release`로 보호받게 했습니다.  
+`acquire`-`release` 내부에서 `cli`-`sti`로 인터럽트의 발생을 막으므로, 이를 사용하면 `set_cpu_share`가 atomic하게 동작할 수 있게 됩니다.  
+`p`가 이미 Stride scheduler에 있을 경우, usage만 업데이트 하도록 구현했습니다.  
+
+
+```c
+int
+set_cpu_share(struct proc* p, int usage)
+{
+  acquire(&masterscheduler.lock);
+  if (p->schedule.sched != SCHEDMLFQ)
+  {
+    // MLFQ가 최소한 MLFQMINTICKET 만큼의 ticket을 점유해야 한다
+    int mlfqidx   = stridefindindex(&masterscheduler, (void*)SCHEDMLFQ);
+    int strideidx = stridefindindex(&masterscheduler, (void*)SCHEDSTRIDE);
+    int mlfqusage = (int)masterscheduler.pq.data[mlfqidx].usage;
+
+    int old_usage = mainstride.pq.data[stridefindindex(&mainstride, p)].usage;
+
+    int newmlfqusage = mlfqusage + old_usage - usage;
+    if (newmlfqusage < MLFQMINTICKET)
+    {
+      return -2;
+    }
+
+    int strideusage    = (int)masterscheduler.pq.data[strideidx].usage;
+    int newstrideusage = strideusage - old_usage + usage;
+
+    assert(newmlfqusage + newstrideusage != masterscheduler.maxticket,
+           "invalid ticket");
+
+    assert(stridechangeusage(&masterscheduler, strideidx, newstrideusage),
+           "strridechangeusage failure");
+    mlfqidx = stridefindindex(&masterscheduler, (void*)SCHEDMLFQ);
+    assert(stridechangeusage(&masterscheduler, mlfqidx, newmlfqusage),
+           "stridechangeusage failure");
+    assert(
+        stridechangeusage(&mainstride, stridefindindex(&mainstride, p), usage),
+        "stridechangeusage failure");
+    release(&masterscheduler.lock);
+    return 0;
+  }
+```
+
+usage를 업데이트하면서 `masterscheduler`의 MLFQ-Stride ticket 비율을 바꿔줍니다.  
+ticket의 총합은 항상 100이고, MLFQ의 ticket은 최소한 20개여야 합니다. 새로 입력된 usage로 수정했을 때 이 조건을 만족시키는지 먼저 검사를 해 줍니다.  
+아무 문제가 없다면 `stridechangeusage` 함수를 이용해 `masterscheduler`와 `mainstride`를 수정해줍니다.  
+
+만약 프로세스가 MLFQ에 있다면 역시 조건 검사를 먼저 해 준 다음에 `stridepush`를 통해 `mainstride`에 프로세스를 넣고, `stridechangeusage` 함수를 이용해 `masterscheduler`를 수정해줍니다.  
+마지막으로 `mlfqremove`를 호출해 프로세스를 MLFQ에서 지워 줍니다.  
+
+```c
+  // MLFQ가 최소한 MLFQMINTICKET 만큼의 ticket을 점유해야 한다
+  int mlfqidx      = stridefindindex(&masterscheduler, (void*)SCHEDMLFQ);
+  int mlfqusage    = (int)masterscheduler.pq.data[mlfqidx].usage;
+  int newmlfqusage = mlfqusage - usage;
+
+  if (newmlfqusage < MLFQMINTICKET)
+  {
+    return -2;
+  }
+
+  if (stridepush(&mainstride, p, usage) == QFAILURE)
+  {
+    return -3;
+  }
+
+  // newmlfqusage는 0일 수 없음. 따라서 따로 처리 x
+  assert(stridechangeusage(&masterscheduler, mlfqidx, newmlfqusage),
+         "strridechangeusage failure");
+
+  int strideidx = stridefindindex(&masterscheduler, (void*)SCHEDSTRIDE);
+  if (strideidx == -1)
+  {
+    assert(stridepush(&masterscheduler, (void*)SCHEDSTRIDE, usage) == QFAILURE,
+           "stridepush failure");
+    strideidx = stridefindindex(&masterscheduler, (void*)SCHEDSTRIDE);
+  }
+  else
+  {
+    int strideusage    = (int)masterscheduler.pq.data[strideidx].usage;
+    int newstrideusage = strideusage + usage;
+
+    assert(newmlfqusage + newstrideusage != masterscheduler.maxticket,
+           "invalid ticket");
+    assert(stridechangeusage(&masterscheduler, strideidx, newstrideusage),
+           "stridechangeusage failure");
+  }
+
+  mlfqremove(p);
+  p->schedule.sched = SCHEDSTRIDE;
+  release(&masterscheduler.lock);
+  return 0;
+}
+```
+
 ## 테스트 프로그램
 
 ### 테스트 결과
@@ -885,3 +982,124 @@ for (int test_idx = 0; test_idx < test_cnt; ++test_idx)
 위와 같은 방법들을 이용해 여러 개의 테스트를 한번에 진행할 수 있도록 했습니다.
 
 ### mlfq/stride test
+
+piazza에서 제공해 주신 테스트 프로그램을 조금 수정했습니다.  
+
+```c
+int pipes[size][2];
+for (i = 0; i < size; ++i)
+{
+  if (pipe(pipes[i]) < 0)
+  {
+    printf(1, "pipe failure");
+    exit();
+  }
+}
+```
+
+```c
+for (i = 0; i < size; i++)
+{
+  pid = fork();
+  if (pid > 0)
+  {
+    close(pipes[i][1]);
+    /* Parent */
+    continue;
+  }
+  else if (pid == 0)
+  {
+    /* Child */
+    void (*func)(int, int) = workloads[i].func;
+    int arg                = workloads[i].arg;
+    /* Do this workload */
+    close(pipes[i][0]);
+    func(arg, pipes[i][1]);
+    exit();
+  }
+  else
+  {
+    printf(1, "FAIL : fork\n");
+    exit();
+  }
+}
+
+for (i = 0; i < size; i++)
+{
+  wait();
+}
+
+int total = 0;
+for (i = 0; i < size; ++i)
+{
+  char buf[1000];
+  read(pipes[i][0], buf, 999);
+  results[i] = atoi(buf);
+  total += results[i];
+}
+```
+
+```c
+void
+test_mlfq(int type, int pipe)
+{
+  int cnt_level[MLFQ_LEVEL] = { 0, 0, 0 };
+  int cnt                   = 0;
+  int i                     = 0;
+  int curr_mlfq_level;
+  int start_tick;
+  int curr_tick;
+
+  /* Get start tick */
+  start_tick = uptime();
+
+  for (;;)
+  {
+    i++;
+    if (i >= COUNT_PERIOD)
+    {
+      cnt++;
+      i = 0;
+
+      if (type == MLFQ_LEVCNT || type == MLFQ_LEVCNT_YIELD)
+      {
+        /* Count per level */
+        curr_mlfq_level = getlev(); /* getlev : system call */
+        cnt_level[curr_mlfq_level]++;
+      }
+
+      /* Get current tick */
+      curr_tick = uptime();
+
+      if (curr_tick - start_tick > LIFETIME)
+      {
+        /* Time to terminate */
+        break;
+      }
+
+      if (type == MLFQ_YIELD || type == MLFQ_LEVCNT_YIELD)
+      {
+        /* Yield process itself, not by timer interrupt */
+        yield();
+      }
+    }
+  }
+
+  /* Report */
+  if (type == MLFQ_LEVCNT || type == MLFQ_LEVCNT_YIELD)
+  {
+    printf(1, "MLfQ(%s), cnt : %d, lev[0] : %d, lev[1] : %d, lev[2] : %d\n",
+           type == MLFQ_LEVCNT ? "compute" : "yield", cnt, cnt_level[0],
+           cnt_level[1], cnt_level[2]);
+  }
+  else
+  {
+    printf(1, "MLfQ(%s), cnt : %d\n", type == MLFQ_NONE ? "compute" : "yield",
+           cnt);
+  }
+
+  printf(pipe, "%d\n", cnt);
+
+  return;
+}
+```
