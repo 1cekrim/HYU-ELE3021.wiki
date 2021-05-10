@@ -82,18 +82,77 @@ xv6에서 LWP 개념을 구현하는 방법으로는 크게 2가지가 있습니
 2. LWP를 부모 프로세스와 자원을 공유하는 별도의 process로 취급 (`clone`)
     * 장점
         * 기존 `proc` 구조체에 flag를 추가하는 정도로 기존 코드 (`wait`, `exit`, `fork`)를 재사용 할 수 있다
-        * Thread에서 Thread를 생성하는 상황을 구현하기 쉽다 (이미 process가 해당 기능을 제공)
+        * Thread에서 Thread를 생성하는 상황을 구현하기 쉽다 (이미 `fork`가 해당 기능을 제공)
     * 단점: TCB 보다 메모리 낭비가 심함
 
 저는 개인적으로 2번 방법의 장점이 훨씬 많다고 생각하기 때문에, 2번 방법을 사용할 예정입니다  
-2번 방법을 사용하기 위해 `process group`이라는 개념을 도입하도록 하겠습니다  
-`process group`이 갖는 특성은 다음과 같습니다.
+2번 방법을 사용하기 위해 `LWP group`이라는 개념을 도입하도록 하겠습니다  
+`LWP group`이 갖는 특성은 다음과 같습니다.
 
-1. `fork`/`exec` syscall을 이용해 process가 생성될 때, 해당 process는 새로운 `process group`에 추가된다. 이후 해당 process를 `master process`라고 명명한다
-2. `thread_create` syscall을 이용해 process가 생성될 때(LWP), 해당 process는 부모 프로세스의 `process group`에 추가된다
-3. `process group`만이 MLFQ/STRIDE 스케줄링의 대상이 된다
-4. `process group` 내의 process들은 RR로 스케줄링 된다
-5. `process group` 내의 process들의 pid는 `master process`의 pid와 같다
-6. `master process`가 kill 되면 `process group` 내 process 전부 kill 된다
+1. `fork`/`exec` syscall을 이용해 process가 생성될 때, 해당 process는 새로운 `LWP group`에 추가된다. 이후 해당 process를 `master process`라고 명명한다
+2. `thread_create` syscall을 이용해 process가 생성될 때(LWP), 해당 process는 부모 프로세스가 속한 `LWP group`에 추가된다
+3. `LWP group`만이 MLFQ/STRIDE 스케줄링의 대상이 된다
+4. `LWP group` 내의 process들은 RR로 스케줄링 된다
+5. `LWP group` 내의 process들의 pid는 `master process`의 pid와 같다
+6. `master process`가 kill 되면 `LWP group` 내 process 전부 kill 된다
+7. 모든 process는 고유한 id (lwpid)를 갖는다
 
 위처럼 구현하면 process와 LWP를 동일하게 취급하면서도, 과제 명세대로 LWP를 구현할 수 있습니다
+
+### thread_create
+
+기존 `fork` syscall과 비슷한 기능을 갖는 `clone` syscall을 추가합니다  
+`int clone(resource_t resource)`은 `resource` 플래그로 설정된 자원을 현재 프로세스와 공유하는 새로운 프로세스 (LWP)를 생성하는 syscall입니다. 기존 xv6의 `fork` syscall과 비슷합니다.  
+즉, 수정 이후에 `thread_create` 함수와 `fork` 함수의 구현은 아래와 같이 됩니다.
+
+```c
+int fork(void) {
+    return clone(RESOURCE_NONE);
+}
+
+int thread_create(thread_t * thread, void * (*start_routine)(vo
+id *), void *arg) {
+    int lwpid = clone(RESOURCE_ALL ^ RESOURCE_STACK);
+    if (lwpid) {
+        // parent
+        return lwpid;
+    }
+    // child (LWP)
+    void* ret = start_routine(arg);
+    thread_exit(ret);
+}
+```
+
+### thread_exit
+
+기존 xv6에서는 `exit`로 `retval`을 넘기는 것이 불가능했습니다.  
+`proc` 구조체에 `void* retval`을 추가하고, `wait`에서 해당 값을 읽게 하는 방법으로 `retval`을 넘길 수 있게 됩니다.  
+이 방법을 이용하면 `thread_exit`와 `exit`를 구분하지 않아도 됩니다.
+
+```c
+void exit(void *retval = 0) {
+    // ~~~
+    if (p->pid == p->lwpid) {  // master process
+        // close file, iput cwd...
+    }
+    p->retval = retval | ERROR_NONE;
+    // ~~~
+}
+
+void thread_exit(void *retval) __attribute__((alias("exit")));
+```
+
+### thread_join
+
+```c
+int thread_join(thread_t thread, void **retval) {
+    // lwpid로 process를 찾아 zombie인지 확인하고 sleep 하는 것을 반복
+
+    if (WIFEXITED(p->retval)) {
+        return -1;
+    }
+
+    *ret_val = WEXITSTATUS(p->retval);
+    return p->lwpid;
+}
+
