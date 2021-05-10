@@ -147,12 +147,14 @@ void thread_exit(void *retval) __attribute__((alias("exit")));
 ```c
 int thread_join(thread_t thread, void **retval) {
     // lwpid로 process를 찾아 zombie인지 확인하고 sleep 하는 것을 반복
-
     if (WIFEXITED(p->retval)) {
         return -1;
     }
-
     *ret_val = WEXITSTATUS(p->retval);
-    return p->lwpid;
+    int lwpid = p->lwpid;
+
+    // p를 ptable에서 제거 (UNUSED)
+
+    return lwpid;
 }
 
