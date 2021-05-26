@@ -173,14 +173,14 @@ if ((p->kstack = kalloc()) == 0)
 이 두 함수는 반환된 page를 `stackbin`이라는 공간에 저장하고, 페이지 할당 요청이 들어왔을 때 `stackbin`의 페이지를 우선적으로 배정해 주는 방식으로 페이지의 재사용을 구현합니다.  
 각 페이지는 아래와 같이 되어있습니다.  
 
-|   4 byte   |   4 byte   |
-|   4 byte   |   4 byte   |
+|   4 byte   |   4 byte   |  
+|   4 byte   |   4 byte   |  
 ... 4KB
 
 반환된 페이지는 `stackbin_header`를 페이지 맨 윗 공간에 할당받게 되며, `struct linked_list list`에 의해 `stackbin`에 포함되게 됩니다.  
 
-| 0x1234abcd |  pagecnt   |
-|     sz     |    list    |
+| 0x1234abcd |  pagecnt   |  
+|     sz     |    list    |  
 ... 4KB
 
 ```c
@@ -195,6 +195,8 @@ struct stackbin_header
 
 `stackbin`을 이용해 `thread_exit`된 thread의 스택 영역을 재사용하고, 이 영역은 항상 2 page로 고정되어 있으므로 external fragmentation이 발생하지 않게 됩니다.  
 덕분에 thread의 생성/제거가 최대 thread 수에 아무런 영향을 주지 않게 됩니다.  
+
+![page](uploads/d410abd22a36fa574f9593a62b2c3da5/page.png)
 
 #### allocpageuvm
 
