@@ -51,6 +51,7 @@ int sync_request(void)
 ```
 
 `sync_request`는 아래에 설명해 놓은 두 가지 설계 원칙 중, 2번 원칙에 따라 만들어졌습니다.
+거기에 추가로 sync를 호출한 프로세스가 실제 flush가 일어날 때까지 잠깐 `sleep` 하게 해, 2번 설계에서 발생하는 문제점을 제거했습니다.  
 
 > sync는 commit된 transaction의 log/data만을 disk로 내려야 한다 (중요!)  
 > 그렇다면 sync가 호출되었을 때, 실제로 log/data를 flush하는 시점은 언제인가?  
