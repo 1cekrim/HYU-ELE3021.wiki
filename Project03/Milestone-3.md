@@ -6,7 +6,7 @@
 
 `pwrite`/`pread`는 `write`/`read`와 비슷한 동작을 합니다.  
 `pwrite`/`pread`가 가진 차이점이라면, offset을 직접 지정한다는 점과 파일의 offset pointer를 변경하지 않는다는 점이 있습니다.  
-즉, 위 차이점을 기반으로 `filewrite`/`fileread`의 로직을 조금 수정한 `filepwrite`/`fileread`를 만들면 됩니다.  
+즉, 위 차이점을 기반으로 `filewrite`/`fileread`의 로직을 조금 수정한 `filepwrite`/`filepread`를 만들면 됩니다.  
 
 현재 xv6에서 두 함수는 아래와 같이 구현되어 있습니다.  
 
